@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Biển tên</title>
+<meta name="description" content="Làm biển tên để bàn khổ 220 × 100 mm, xem lại và tải PDF.">
+<style>
+  :root { --red:#AE1F3F; --ink:#1f2328; --muted:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header.top { background:var(--red); color:#fff; padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  header.top h1 { margin:0; font-size:20px; }
+  header.top .actions { display:flex; gap:8px; flex-wrap:wrap; }
+  main { display:grid; grid-template-columns:400px 1fr; gap:20px; padding:20px 24px; align-items:start; }
+  @media (max-width:960px) { main { grid-template-columns:minmax(0, 1fr); } }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .card h2 { margin:0 0 12px; font-size:16px; }
+  details.card { margin-top:16px; }
+  label { display:block; font-size:13px; font-weight:600; margin:10px 0 4px; }
+  input[type=text], select, textarea { width:100%; padding:8px 10px; border:1px solid #cfd4dc; border-radius:6px; font:inherit; font-size:14px; }
+  textarea { min-height:110px; resize:vertical; }
+  #fTitle { min-height:76px; }
+  .row { display:flex; gap:8px; }
+  .row > * { flex:1; }
+  .row > .narrow { flex:0 0 100px; }
+  .hint { font-size:12px; color:var(--muted); margin-top:4px; line-height:1.4; }
+  button { font:inherit; font-size:14px; padding:8px 14px; border-radius:6px; border:1px solid #cfd4dc; background:#fff; color:var(--ink); cursor:pointer; }
+  button:hover { background:#f3f4f6; }
+  button.primary { background:var(--red); border-color:var(--red); color:#fff; }
+  button.primary:hover { background:#951a36; }
+  header.top button { background:#fff; color:var(--red); border-color:#fff; font-weight:600; }
+  button.small { padding:4px 10px; font-size:13px; }
+  button.danger { color:#b91c1c; }
+  button:disabled { opacity:.55; cursor:not-allowed; }
+  .btns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  #livePreview { width:100%; height:auto; display:block; margin-top:12px; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .listHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .listHead h2 { margin:0; font-size:16px; }
+  .listHead > div { display:flex; gap:12px; align-items:center; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap:16px; }
+  .item { background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .item canvas { width:100%; height:auto; display:block; cursor:zoom-in; box-shadow:0 1px 3px rgba(0,0,0,.12); }
+  .item .meta { font-size:12px; color:var(--muted); margin:8px 0 6px; }
+  .item .btns { margin-top:0; gap:6px; }
+  .item.editing { outline:2px solid var(--red); }
+  .pick { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; font-weight:500; cursor:pointer; }
+  .pick input { width:18px; height:18px; margin:0; flex:none; accent-color:var(--red); }
+  .empty { color:var(--muted); text-align:center; padding:40px; border:2px dashed var(--line); border-radius:10px; }
+  .modal { position:fixed; inset:0; background:rgba(0,0,0,.8); display:none; align-items:center; justify-content:center; flex-direction:column; gap:14px; z-index:10; padding:20px; }
+  .modal.open { display:flex; }
+  .modal canvas { max-width:92vw; background:#fff; }
+  .modal img { max-width:92vw; max-height:60vh; background:#fff; }
+  .modal p { color:#fff; margin:0; max-width:560px; text-align:center; font-size:15px; line-height:1.5; }
+  .modal .bar { display:flex; gap:8px; align-items:center; color:#fff; }
+  .badge { font-size:12px; background:#fde8ed; color:var(--red); padding:2px 8px; border-radius:99px; }
+  .fontNote { font-size:12px; margin-top:10px; padding:8px 10px; border-radius:6px; background:#fff7e6; color:#8a5a00; line-height:1.4; }
+  .fontNote.ok { background:#ecfdf3; color:#166534; }
+  summary { font-size:16px; font-weight:700; cursor:pointer; }
+  details[open] > summary { margin-bottom:12px; }
+  input[type=file] { width:100%; font-size:13px; }
+  .toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); width:max-content; max-width:calc(100vw - 32px); background:#1f2328; color:#fff; padding:12px 16px; border-radius:8px; font-size:14px; z-index:20; opacity:0; pointer-events:none; transition:opacity .2s; }
+  .toast.show { opacity:1; }
+  /* ===== Điện thoại ===== */
+  @media (max-width:640px) {
+    body { padding-bottom:calc(76px + env(safe-area-inset-bottom)); -webkit-text-size-adjust:100%; }
+    header.top { padding:calc(12px + env(safe-area-inset-top)) 16px 12px; }
+    header.top h1 { font-size:18px; }
+    header.top .actions { position:fixed; left:0; right:0; bottom:0; z-index:5; flex-wrap:nowrap; background:#fff; border-top:1px solid var(--line); padding:12px 16px calc(12px + env(safe-area-inset-bottom)); }
+    header.top .actions button { flex:1; min-height:48px; padding:6px 8px; background:var(--red); color:#fff; border-color:var(--red); }
+    header.top .actions #btnPdfSel { background:#fff; color:var(--red); }
+    main { padding:12px; gap:16px; }
+    .card { padding:14px; }
+    input[type=text], select, textarea { font-size:16px; min-height:46px; }
+    input[type=file] { font-size:15px; padding:8px 0; }
+    button, button.small { min-height:44px; font-size:15px; padding:8px 12px; }
+    label, .hint, .fontNote, .pick { font-size:14px; }
+    summary { padding:8px 0; }
+    #btnSave, #btnBulk { flex:1; min-height:48px; font-weight:600; }
+    .listHead { flex-wrap:wrap; gap:8px; }
+    .pick { min-height:44px; }
+    .pick input { width:24px; height:24px; }
+    .item .meta { margin:4px 0; }
+    .item .btns { display:grid; grid-template-columns:repeat(3, 1fr); }
+    .item .btns button { padding:8px 4px; }
+    .modal { padding:12px; }
+    .modal canvas { max-width:100%; }
+    .modal .bar { display:grid; grid-template-columns:1fr auto 1fr; width:100%; text-align:center; }
+    .modal .wide { grid-column:1 / -1; }
+    .toast { bottom:calc(88px + env(safe-area-inset-bottom)); }
+  }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Biển tên <span style="font-weight:400;font-size:14px;opacity:.85">— khổ 220 × 100 mm</span></h1>
+  <div class="actions">
+    <button id="btnPdfSel" disabled>Xuất PDF trang đã chọn (0)</button>
+    <button id="btnPdfAll">Xuất PDF tất cả</button>
+  </div>
+</header>
+
+<main>
+  <section>
+    <div class="card">
+      <h2 id="formTitle">Thêm biển tên</h2>
+      <label for="fTpl">Mẫu biển</label>
+      <select id="fTpl"><option value="noi">Nội ngành (có logo)</option><option value="ngoai">Ngoại ngành (nền đỏ, chữ trắng)</option><option value="dang">Biển Đảng (nền đỏ, chữ vàng)</option></select>
+      <div class="row">
+        <div class="narrow">
+          <label for="fPrefix">Danh xưng</label>
+          <select id="fPrefix"><option>Bà</option><option>Ông</option><option>Đ/C</option><option value="">(Không)</option></select>
+        </div>
+        <div>
+          <label for="fName">Họ và tên</label>
+          <input type="text" id="fName" placeholder="Nguyễn Văn A">
+        </div>
+      </div>
+      <label for="fTitle">Chức danh / Đơn vị</label>
+      <textarea id="fTitle" placeholder="Phó Giám đốc Chi nhánh miền Bắc"></textarea>
+      <div class="hint">Nhấn <b>Enter</b> để xuống dòng chức danh. Chữ tự IN HOA, tự căn giữa và tự co cho vừa; một dòng quá dài sẽ tự tách thành 2 dòng.</div>
+      <canvas id="livePreview"></canvas>
+      <div class="btns">
+        <button class="primary" id="btnSave">Thêm vào danh sách</button>
+        <button id="btnCancel" style="display:none">Huỷ sửa</button>
+      </div>
+    </div>
+
+    <details class="card" id="bulkBox">
+      <summary>Thêm nhiều biển cùng lúc</summary>
+      <textarea id="bulk" aria-label="Danh sách biển, mỗi dòng một biển" placeholder="Bà Nguyễn Thị B | Phó Giám đốc Chi nhánh miền Bắc&#10;Ông Nguyễn Văn A | Giám đốc Chi nhánh Hà Nội"></textarea>
+      <div class="hint">Mỗi dòng một biển: <b>Tên | Chức danh</b>. Muốn chức danh nhiều dòng: <b>Tên | dòng 1 | dòng 2 | dòng 3</b>. Có thể dán các cột trực tiếp từ Excel.</div>
+      <label for="bulkTpl">Mẫu áp dụng</label>
+      <select id="bulkTpl"><option value="noi">Nội ngành (có logo)</option><option value="ngoai">Ngoại ngành (nền đỏ, chữ trắng)</option><option value="dang">Biển Đảng (nền đỏ, chữ vàng)</option></select>
+      <div class="btns"><button class="primary" id="btnBulk">Thêm tất cả</button></div>
+    </details>
+
+    <details class="card">
+      <summary>Logo và font</summary>
+      <label for="logoFile">Ảnh logo cho mẫu nội ngành</label>
+      <input type="file" id="logoFile" accept="image/*">
+      <div class="hint">Chọn một lần, trình duyệt này sẽ nhớ. Nên dùng ảnh logo ngang, nền trắng, rộng từ 1500 điểm ảnh để in nét. Chưa chọn thì dải trắng phía trên để trống.</div>
+      <label for="font_name">Font cho tên (Myriad Pro Bold)</label>
+      <input type="file" id="font_name" accept=".otf,.ttf,.woff,.woff2">
+      <label for="font_title">Font cho chức danh (Myriad Pro Bold SemiCondensed)</label>
+      <input type="file" id="font_title" accept=".otf,.ttf,.woff,.woff2">
+      <div id="fontNote" class="fontNote">Đang kiểm tra font…</div>
+      <div class="btns">
+        <button class="small" id="btnLogoReset">Bỏ logo đã chọn</button>
+        <button class="small" id="btnFontReset">Bỏ font đã chọn</button>
+      </div>
+    </details>
+  </section>
+
+  <section>
+    <div class="listHead">
+      <h2>Danh sách biển tên <span class="badge" id="count">0</span></h2>
+      <div>
+        <label class="pick"><input type="checkbox" id="pickAll">Chọn tất cả</label>
+        <button class="small danger" id="btnClear">Xoá tất cả</button>
+      </div>
+    </div>
+    <div id="list" class="grid"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="modal" id="modal">
+  <canvas id="modalCanvas"></canvas>
+  <div class="bar">
+    <button id="mPrev">‹ Trước</button>
+    <span id="mPos"></span>
+    <button id="mNext">Sau ›</button>
+    <button class="primary wide" id="mPdf">Xuất PDF</button>
+    <button class="wide" id="mImg">Lưu ảnh</button>
+    <button class="wide" id="mClose">Đóng</button>
+  </div>
+</div>
+<div class="modal" id="imgModal">
+  <p><b>Điện thoại:</b> nhấn giữ vào ảnh rồi chọn Lưu. <b>Máy tính:</b> bấm chuột phải rồi chọn Lưu hình ảnh. Khi in đặt khổ 220 × 100 mm.</p>
+  <img id="imgOut" alt="Ảnh biển tên để lưu">
+  <div class="bar"><button class="wide" id="iClose">Đóng</button></div>
+</div>
+
+<script>
+/* ===== Bộ nhớ an toàn (nếu trình duyệt chặn localStorage thì giữ tạm trong phiên) ===== */
+const store = (() => {
+  const mem = {};
+  try { const k = '__t'; window.localStorage.setItem(k, '1'); window.localStorage.removeItem(k); return window.localStorage; }
+  catch { return { getItem: k => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; } }; }
+})();
+const $ = id => document.getElementById(id);
+
+/* ===== Thông số lấy từ file PDF mẫu (đơn vị: mm) ===== */
+const W = 220, H = 100;
+const RED = '#AE1F3F', BORDER = '#231F20';
+const HEADER_H = 30.2;                  // dải trắng phía trên
+// cap = chiều cao chữ hoa; gap = chân tên → đỉnh chức danh; lineK = giãn dòng chức danh (× cap)
+// center = giữa phần nền đỏ; centerOne = vị trí theo file mẫu khi chức danh chỉ 1 dòng; maxH = chiều cao tối đa của khối
+const TPL = {
+  noi:   { label: 'Nội ngành', bg: RED, nameCap: 9.8, titleCap: 5.9, gap: 8.7, lineK: 1.85,
+           center: (HEADER_H + H) / 2, centerOne: 60.4, maxH: 50, nameMaxW: 196, titleMaxW: 200, titleFont: 'title' },
+  ngoai: { label: 'Ngoại ngành', bg: '#BE1E2D', nameCap: 9.6, titleCap: 5.4, gap: 7.6, lineK: 1.81,
+           center: H / 2, maxH: 64, nameMaxW: 196, titleMaxW: 196, titleFont: 'name', frame: 4 }
+};
+TPL.dang = { ...TPL.ngoai, label: 'Biển Đảng', ink: '#FFDE00', gap: 11.5 };
+const tplOf = p => TPL[p.tpl] || TPL.noi;
+const PREVIEW_PX_PER_MM = 4;            // xem trên màn hình
+const EXPORT_PX_PER_MM = 300 / 25.4;    // 300 dpi khi tải xuống
+
+/* ===== Font: file người dùng chọn → Myriad Pro trên máy → Source Sans 3 → Arial ===== */
+const fonts = {};
+const hasFont = {};
+async function addFace(family, src, desc) {
+  try { const f = new FontFace(family, src, desc); await f.load(); document.fonts.add(f); return true; }
+  catch { return false; }
+}
+function capRatio(family, weight) {                          // đo chiều cao chữ hoa thật của font
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = `${weight} 200px ${family}`;
+  return (c.measureText('H').actualBoundingBoxAscent / 200) || 0.67;
+}
+function readData(blob) {
+  return new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = no; r.readAsDataURL(blob); });
+}
+async function fetchWebFonts() {
+  const css = await (await fetch('https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@700&display=swap')).text();
+  const out = [];
+  for (const [, sub, body] of css.matchAll(/\/\*\s*([\w-]+)\s*\*\/\s*@font-face\s*\{([^}]*)\}/g)) {
+    if (!['vietnamese', 'latin-ext', 'latin'].includes(sub)) continue;
+    const url = body.match(/url\(["']?([^)"']+)/)[1], range = (body.match(/unicode-range:\s*([^;]+)/) || [])[1];
+    const r = await fetch(url); if (!r.ok) throw new Error('font');
+    out.push({ range, src: await readData(await r.blob()) });
+  }
+  if (!out.length) throw new Error('font');
+  return out;
+}
+async function useWebFonts(list) {
+  const ok = await Promise.all(list.map(f => addFace('WebSans', `url(${f.src})`, { weight: '700', ...(f.range && { unicodeRange: f.range }) })));
+  hasFont.web = list.length > 0 && ok.every(Boolean);
+}
+async function useUserFont(role, src) {
+  const ok = await addFace('User_' + role, `url(${src})`, { weight: '700' });
+  if (ok) hasFont[role] = true;
+  return ok;
+}
+function applyFonts() {
+  const tail = '"WebSans", Arial, sans-serif';
+  const base = hasFont.name ? 'User_name' : hasFont.mpBold ? 'MPBold' : null;
+  const semi = hasFont.title ? 'User_title' : hasFont.mpSemi && !hasFont.name ? 'MPSemiCn' : null;
+  const make = (f, stretch) => { const family = f ? `"${f}", ${tail}` : tail; return { family, stretch, capRatio: capRatio(family, 700) }; };
+  fonts.name = make(base, 1);
+  fonts.title = semi ? make(semi, 1) : make(base, 0.9);      // không có bản SemiCondensed thì co ngang 90%
+  $('fontNote').className = 'fontNote' + ((base && semi) || hasFont.web ? ' ok' : '');
+  $('fontNote').textContent = (hasFont.name ? 'Tên: font bạn đã chọn. ' : hasFont.mpBold ? 'Tên: Myriad Pro trên máy. ' : hasFont.web ? 'Tên: Source Sans 3. ' : 'Tên: Arial (chưa tải được font, hãy mở lại trang). ')
+    + (semi === 'User_title' ? 'Chức danh: font bạn đã chọn.' : semi ? 'Chức danh: Myriad Pro trên máy.' : 'Chức danh: dùng font của tên, co ngang.');
+}
+async function setupFonts() {
+  applyFonts();                                              // có font tạm ngay để gõ được liền
+  hasFont.mpBold = await addFace('MPBold', 'local("Myriad Pro Bold"), local("MyriadPro-Bold")', { weight: '700' });
+  hasFont.mpSemi = await addFace('MPSemiCn', 'local("Myriad Pro Bold SemiCondensed"), local("MyriadPro-BoldSemiCn")', { weight: '700' });
+  for (const role of ['name', 'title']) {
+    const src = store.getItem('bt_font_' + role);
+    if (src) await useUserFont(role, src);
+  }
+  let web = null;
+  try { web = JSON.parse(store.getItem('bt_webfonts')); } catch {}
+  if (web && web.length) await useWebFonts(web);
+  applyFonts();
+  if (!hasFont.web) fetchWebFonts().then(async list => {     // tải nền, không làm chậm trang
+    await useWebFonts(list);
+    try { store.setItem('bt_webfonts', JSON.stringify(list)); } catch {}
+    applyFonts(); refresh();
+  }).catch(() => {});
+}
+
+/* ===== Logo người dùng chọn: giữ tỉ lệ, đặt giữa dải trắng ===== */
+const LOGO_MAX = { w: 108, h: 15 };
+let logoImg = null;
+function loadSavedLogo() {
+  const d = store.getItem('bt_logo');
+  if (!d) { logoImg = null; return Promise.resolve(); }
+  return new Promise(res => { const i = new Image(); i.onload = () => { logoImg = i; res(); }; i.onerror = () => res(); i.src = d; });
+}
+function drawHeader(ctx) {
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, HEADER_H);
+  if (!logoImg) return;
+  const r = Math.min(LOGO_MAX.w / logoImg.width, LOGO_MAX.h / logoImg.height);
+  const w = logoImg.width * r, h = logoImg.height * r;
+  ctx.drawImage(logoImg, (W - w) / 2, (HEADER_H - h) / 2, w, h);
+}
+
+/* ===== Tự căn chỉnh chữ cho vừa biển ===== */
+const MIN_SQUEEZE = 0.85;
+function textW(ctx, text, font, size) { ctx.font = `700 ${size}px ${font.family}`; return ctx.measureText(text).width * font.stretch; }
+function fitLine(ctx, text, font, size, maxW) {              // co ngang tối đa còn 85%, quá nữa thì giảm cỡ chữ
+  const w = textW(ctx, text, font, size);
+  let sx = font.stretch;
+  if (w > maxW) {
+    const need = maxW / w;
+    if (need >= MIN_SQUEEZE) sx *= need;
+    else { sx *= MIN_SQUEEZE; size *= need / MIN_SQUEEZE; }
+  }
+  return { text, size, sx, cap: size * font.capRatio, font };
+}
+function splitTwo(ctx, text, font, size) {                   // ngắt ở chỗ cân đối nhất
+  const words = text.split(' ');
+  let best = null;
+  for (let i = 1; i < words.length; i++) {
+    const a = words.slice(0, i).join(' '), b = words.slice(i).join(' ');
+    const m = Math.max(textW(ctx, a, font, size), textW(ctx, b, font, size));
+    if (!best || m < best.m) best = { a, b, m };
+  }
+  return best;
+}
+function drawLine(ctx, L, baseline) {
+  ctx.save();
+  ctx.font = `700 ${L.size}px ${L.font.family}`;
+  ctx.translate(W / 2, baseline); ctx.scale(L.sx, 1);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.fillText(L.text, 0, 0);
+  ctx.restore();
+}
+function layoutText(ctx, name, titleLines, T) {
+  const tf = fonts[T.titleFont], tSize = T.titleCap / tf.capRatio;
+  const lines = titleLines.flatMap(t => {
+    if (textW(ctx, t, tf, tSize) <= T.titleMaxW / MIN_SQUEEZE * 0.98 || !t.includes(' ')) return [t];
+    const s = splitTwo(ctx, t, tf, tSize); return [s.a, s.b];
+  });
+  const build = k => {                                       // k: tỉ lệ thu nhỏ cả khối
+    const nameL = fitLine(ctx, name, fonts.name, k * T.nameCap / fonts.name.capRatio, T.nameMaxW);
+    const sz = Math.min(...lines.map(t => fitLine(ctx, t, tf, k * tSize, T.titleMaxW).size));
+    const titleLs = lines.map(t => fitLine(ctx, t, tf, sz, T.titleMaxW));   // các dòng cùng cỡ chữ
+    const sx = Math.min(...titleLs.map(L => L.sx)); titleLs.forEach(L => { L.sx = sx; });   // và cùng độ co ngang
+    const gap = k * T.gap, step = titleLs.length ? titleLs[0].cap * T.lineK : 0;
+    const h = nameL.cap + (titleLs.length ? gap + titleLs[0].cap + (titleLs.length - 1) * step : 0);
+    return { nameL, titleLs, gap, step, h };
+  };
+  let B = build(1);
+  if (B.h > T.maxH) B = build(T.maxH / B.h);                 // nhiều dòng quá → thu nhỏ đều
+  const center = lines.length === 1 && T.centerOne || T.center;
+  let y = center - B.h / 2 + B.nameL.cap;
+  drawLine(ctx, B.nameL, y);
+  if (B.titleLs.length) y += B.gap + B.titleLs[0].cap;
+  B.titleLs.forEach(L => { drawLine(ctx, L, y); y += B.step; });
+}
+function upper(s) { return (s || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleUpperCase('vi-VN'); }
+function fullName(p) { return upper([p.prefix, p.name].filter(Boolean).join(' ')); }
+
+function renderPlate(canvas, p, pxPerMM) {
+  canvas.width = Math.round(W * pxPerMM); canvas.height = Math.round(H * pxPerMM);
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(pxPerMM, 0, 0, pxPerMM, 0, 0);
+  const T = tplOf(p);
+  ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
+  if (!T.frame) drawHeader(ctx);
+  ctx.fillStyle = T.ink || '#fff';
+  layoutText(ctx, fullName(p) || 'HỌ VÀ TÊN', (p.title || '').split('\n').map(upper).filter(Boolean), T);
+  if (T.frame) {                                             // ngoại ngành, Đảng: khung mảnh cùng màu chữ
+    ctx.strokeStyle = T.ink || '#fff'; ctx.lineWidth = 0.3;
+    ctx.strokeRect(T.frame, T.frame, W - 2 * T.frame, H - 2 * T.frame);
+    return canvas;
+  }
+  ctx.strokeStyle = BORDER; ctx.lineWidth = 0.25; ctx.strokeRect(0.125, 0.125, W - 0.25, H - 0.25);
+  return canvas;
+}
+
+/* ===== Dữ liệu ===== */
+let plates = JSON.parse(store.getItem('bt_plates') || '[]');
+let editingId = null;
+const save = () => store.setItem('bt_plates', JSON.stringify(plates));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+let toastTimer;
+function toast(msg) { $('toast').textContent = msg; $('toast').classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 3500); }
+function formData() { return { tpl: $('fTpl').value, prefix: $('fPrefix').value, name: $('fName').value, title: $('fTitle').value }; }
+function updateLive() { renderPlate($('livePreview'), formData(), PREVIEW_PX_PER_MM); }
+function refresh() { updateLive(); renderList(); }
+function slug(p) {
+  return (fullName(p) || 'bien-ten').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/Đ/g, 'D').replace(/đ/g, 'd')
+    .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
+}
+
+/* ===== Danh sách và chọn trang để xuất ===== */
+const selected = new Set();
+function updateSelection() {
+  const n = selected.size;
+  $('btnPdfSel').textContent = `Xuất PDF trang đã chọn (${n})`; $('btnPdfSel').disabled = !n;
+  $('btnPdfAll').disabled = !plates.length;
+  $('pickAll').checked = n > 0 && n === plates.length;
+  $('pickAll').indeterminate = n > 0 && n < plates.length;
+}
+function renderList() {
+  const list = $('list'); list.innerHTML = '';
+  $('count').textContent = plates.length;
+  updateSelection();
+  if (!plates.length) { list.innerHTML = '<div class="empty">Chưa có biển tên nào. Nhập thông tin rồi bấm "Thêm vào danh sách".</div>'; return; }
+  plates.forEach((p, i) => {
+    const div = document.createElement('div'); div.className = 'item' + (p.id === editingId ? ' editing' : '');
+    const c = renderPlate(document.createElement('canvas'), p, 2.5);
+    c.title = 'Bấm để xem lớn'; c.onclick = () => openModal(i);
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const pick = document.createElement('label'); pick.className = 'pick';
+    const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(p.id);
+    cb.onchange = () => { cb.checked ? selected.add(p.id) : selected.delete(p.id); updateSelection(); };
+    pick.append(cb, `Trang ${i + 1} · ${tplOf(p).label} · ${fullName(p)}`); meta.append(pick);
+    const b = document.createElement('div'); b.className = 'btns';
+    b.innerHTML = '<button class="small" data-a="view">Xem</button><button class="small" data-a="edit">Sửa</button><button class="small" data-a="pdf">Xuất PDF</button>'
+      + '<button class="small" data-a="img">Lưu ảnh</button><button class="small" data-a="dup">Nhân bản</button><button class="small danger" data-a="del">Xoá</button>';
+    b.onclick = e => {
+      const a = e.target.dataset.a; if (!a) return;
+      if (a === 'view') openModal(i);
+      if (a === 'edit') startEdit(p.id);
+      if (a === 'pdf') downloadPdf([p], slug(p) + '.pdf');
+      if (a === 'img') openImage(p);
+      if (a === 'dup') { plates.splice(i + 1, 0, { ...p, id: uid() }); save(); renderList(); }
+      if (a === 'del') { plates.splice(i, 1); selected.delete(p.id); save(); if (editingId === p.id) cancelEdit(); else renderList(); }
+    };
+    div.append(c, meta, b); list.append(div);
+  });
+}
+function startEdit(id) {
+  const p = plates.find(x => x.id === id); if (!p) return;
+  editingId = id;
+  $('fTpl').value = p.tpl || 'noi'; $('fPrefix').value = p.prefix; $('fName').value = p.name; $('fTitle').value = p.title;
+  $('formTitle').textContent = 'Sửa biển tên'; $('btnSave').textContent = 'Lưu thay đổi'; $('btnCancel').style.display = '';
+  refresh(); window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function cancelEdit() {
+  editingId = null; $('fName').value = ''; $('fTitle').value = '';
+  $('formTitle').textContent = 'Thêm biển tên'; $('btnSave').textContent = 'Thêm vào danh sách'; $('btnCancel').style.display = 'none';
+  refresh();
+}
+$('btnSave').onclick = () => {
+  const d = formData();
+  if (!d.name.trim()) { toast('Vui lòng nhập họ và tên.'); $('fName').focus(); return; }
+  if (editingId) { Object.assign(plates.find(x => x.id === editingId), d); toast('Đã lưu thay đổi.'); }
+  else { plates.push({ id: uid(), ...d }); toast(`Đã thêm biển thứ ${plates.length}.`); }
+  save(); cancelEdit();
+};
+$('btnCancel').onclick = cancelEdit;
+['fTpl', 'fPrefix', 'fName', 'fTitle'].forEach(id => $(id).addEventListener('input', updateLive));
+$('btnBulk').onclick = () => {
+  const lines = $('bulk').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+  let n = 0;
+  lines.forEach(line => {
+    const parts = line.split(/\s*[|\t]\s*/);
+    let name = parts[0] || '', prefix = '';
+    const title = parts.slice(1).filter(Boolean).join('\n');
+    const m = name.match(/^(ông|bà|đ\/c|đồng chí)\s+(.*)$/i);
+    if (m) {
+      const k = m[1].toLowerCase();
+      prefix = k === 'ông' ? 'Ông' : k === 'bà' ? 'Bà' : 'Đ/C';
+      name = m[2];
+    }
+    if (name.trim()) { plates.push({ id: uid(), tpl: $('bulkTpl').value, prefix, name, title }); n++; }
+  });
+  save(); renderList(); $('bulk').value = '';
+  if (n) toast(`Đã thêm ${n} biển tên.`);
+};
+let clearTimer;
+$('btnClear').onclick = () => {                              // bấm lần hai mới xoá
+  const b = $('btnClear'), reset = () => { clearTimeout(clearTimer); delete b.dataset.ask; b.textContent = 'Xoá tất cả'; };
+  if (!plates.length) return;
+  if (!b.dataset.ask) { b.dataset.ask = '1'; b.textContent = `Bấm lại để xoá ${plates.length} biển`; clearTimer = setTimeout(reset, 4000); return; }
+  reset(); plates = []; selected.clear(); save(); cancelEdit();
+};
+
+/* ===== Xem lớn ===== */
+let mIndex = 0;
+function openModal(i) { mIndex = i; drawModal(); $('modal').classList.add('open'); }
+function drawModal() {
+  const dpr = window.devicePixelRatio || 1, cssW = Math.min(1320, window.innerWidth * 0.92, window.innerHeight * 0.72 * W / H);
+  renderPlate($('modalCanvas'), plates[mIndex], cssW * dpr / W);
+  $('modalCanvas').style.width = cssW + 'px';
+  $('mPos').textContent = `${mIndex + 1} / ${plates.length}`;
+}
+$('mPrev').onclick = () => { mIndex = (mIndex - 1 + plates.length) % plates.length; drawModal(); };
+$('mNext').onclick = () => { mIndex = (mIndex + 1) % plates.length; drawModal(); };
+$('mClose').onclick = () => $('modal').classList.remove('open');
+$('modal').onclick = e => { if (e.target.id === 'modal') $('mClose').click(); };
+$('mPdf').onclick = () => downloadPdf([plates[mIndex]], slug(plates[mIndex]) + '.pdf');
+$('mImg').onclick = () => openImage(plates[mIndex]);
+document.addEventListener('keydown', e => {
+  if (!$('modal').classList.contains('open')) return;
+  if (e.key === 'Escape') $('mClose').click();
+  if (e.key === 'ArrowLeft') $('mPrev').click();
+  if (e.key === 'ArrowRight') $('mNext').click();
+});
+
+/* ===== Lưu ảnh (dự phòng khi trình duyệt trong Zalo chặn tải PDF) ===== */
+function openImage(p) {
+  const c = renderPlate(document.createElement('canvas'), p, EXPORT_PX_PER_MM);
+  $('imgOut').src = c.toDataURL('image/jpeg', 0.95); c.width = c.height = 0;
+  $('modal').classList.remove('open'); $('imgModal').classList.add('open');
+}
+$('iClose').onclick = () => $('imgModal').classList.remove('open');
+
+/* ===== Xuất PDF (tự tạo file ngay trong trang) ===== */
+function buildPdf(arr) {
+  const enc = new TextEncoder(), parts = [], offsets = []; let len = 0;
+  const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
+  const obj = (n, ...body) => { offsets[n] = len; put(`${n} 0 obj\n`); body.forEach(put); put('\nendobj\n'); };
+  const pw = (W * 72 / 25.4).toFixed(3), ph = (H * 72 / 25.4).toFixed(3);
+  const canvas = document.createElement('canvas');
+  put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
+  obj(1, '<</Type/Catalog/Pages 2 0 R>>');
+  obj(2, `<</Type/Pages/Count ${arr.length}/Kids[${arr.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
+  arr.forEach((p, i) => {
+    const n = 3 + i * 3;
+    renderPlate(canvas, p, EXPORT_PX_PER_MM);
+    const bin = atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]);
+    const jpg = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
+    const draw = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
+    obj(n, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${pw} ${ph}]/Resources<</XObject<</Im0 ${n + 2} 0 R>>>>/Contents ${n + 1} 0 R>>`);
+    obj(n + 1, `<</Length ${draw.length}>>\nstream\n${draw}\nendstream`);
+    obj(n + 2, `<</Type/XObject/Subtype/Image/Width ${canvas.width}/Height ${canvas.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>\nstream\n`, jpg, '\nendstream');
+  });
+  const xref = len;
+  put(`xref\n0 ${offsets.length}\n0000000000 65535 f \n`);
+  for (let i = 1; i < offsets.length; i++) put(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  put(`trailer\n<</Size ${offsets.length}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF\n`);
+  canvas.width = canvas.height = 0;
+  return new Blob(parts, { type: 'application/pdf' });
+}
+function downloadPdf(arr, name) {
+  if (!arr.length) { toast('Danh sách đang trống.'); return; }
+  let pdf;
+  try { pdf = buildPdf(arr); } catch { toast('Không tạo được PDF. Hãy thử xuất ít trang hơn.'); return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  toast(`Đã tạo PDF ${arr.length} trang: ${name}. Không thấy file thì mở trang bằng Chrome/Safari hoặc bấm Lưu ảnh.`);
+}
+$('btnPdfAll').onclick = () => downloadPdf(plates, 'bien-ten-tat-ca.pdf');
+$('btnPdfSel').onclick = () => {
+  const arr = plates.filter(p => selected.has(p.id));        // giữ đúng thứ tự trong danh sách
+  downloadPdf(arr, arr.length === 1 ? slug(arr[0]) + '.pdf' : 'bien-ten-da-chon.pdf');
+};
+$('pickAll').onchange = e => { selected.clear(); if (e.target.checked) plates.forEach(p => selected.add(p.id)); renderList(); };
+
+/* ===== Nhận ảnh logo: cắt viền trắng / trong suốt quanh ảnh ===== */
+function trimImage(img) {
+  const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0);
+  const { data, width, height } = x.getImageData(0, 0, c.width, c.height);
+  let t = height, l = width, b = -1, r = -1;
+  for (let yy = 0; yy < height; yy++) for (let xx = 0; xx < width; xx++) {
+    const i = (yy * width + xx) * 4;
+    const blank = data[i + 3] < 20 || (data[i] > 235 && data[i + 1] > 235 && data[i + 2] > 235);
+    if (!blank) { if (yy < t) t = yy; if (yy > b) b = yy; if (xx < l) l = xx; if (xx > r) r = xx; }
+  }
+  if (r < 0) return c.toDataURL('image/png');
+  const o = document.createElement('canvas'); o.width = r - l + 1; o.height = b - t + 1;
+  o.getContext('2d').drawImage(c, l, t, o.width, o.height, 0, 0, o.width, o.height);
+  return o.toDataURL('image/png');
+}
+$('logoFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    try { store.setItem('bt_logo', trimImage(img)); } catch { toast('Ảnh quá lớn, hãy dùng ảnh nhỏ hơn.'); return; }
+    loadSavedLogo().then(refresh); toast('Đã nhận logo.');
+  };
+  img.onerror = () => toast('Không đọc được ảnh này. Hãy chọn ảnh PNG hoặc JPG.');
+  img.src = await readData(f);
+};
+$('btnLogoReset').onclick = () => { store.removeItem('bt_logo'); $('logoFile').value = ''; loadSavedLogo().then(refresh); };
+
+/* ===== Font người dùng chọn ===== */
+for (const role of ['name', 'title']) $('font_' + role).onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const src = await readData(f);
+  if (!await useUserFont(role, src)) { toast('File này không phải font dùng được. Hãy chọn file .otf hoặc .ttf.'); e.target.value = ''; return; }
+  try { store.setItem('bt_font_' + role, src); toast('Đã nhận font.'); }
+  catch { toast('Đã nhận font, nhưng trình duyệt không đủ chỗ để nhớ. Lần sau hãy chọn lại.'); }
+  applyFonts(); refresh();
+};
+$('btnFontReset').onclick = () => {
+  for (const role of ['name', 'title']) { store.removeItem('bt_font_' + role); hasFont[role] = false; $('font_' + role).value = ''; }
+  applyFonts(); refresh();
+};
+
+/* ===== Khởi động ===== */
+(async () => {
+  if (window.innerWidth > 960) $('bulkBox').open = true;
+  await setupFonts();
+  await loadSavedLogo();
+  refresh();
+})();
+</script>
+</body>
+</html>
