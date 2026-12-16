@@ -34,6 +34,8 @@
   button.danger { color:#b91c1c; }
   button:disabled { opacity:.55; cursor:not-allowed; }
   .btns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .menuText { min-height:84px; }
+  #menuPreview { width:100%; max-width:360px; height:auto; display:block; margin:12px auto 0; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
   #livePreview { width:100%; height:auto; display:block; margin-top:12px; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
   .listHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   .listHead h2 { margin:0; font-size:16px; }
@@ -135,6 +137,24 @@
       <div class="btns"><button class="primary" id="btnBulk">Thêm tất cả</button></div>
     </details>
 
+    <details class="card" id="menuBox">
+      <summary>Thực đơn A5</summary>
+      <label for="mTitle">Tiêu đề</label>
+      <input type="text" id="mTitle" placeholder="THỰC ĐƠN">
+      <label for="mKhai">Khai vị</label>
+      <textarea id="mKhai" class="menuText" placeholder="Soup ngán mùng tơi&#10;Bánh cuốn ruốc tôm"></textarea>
+      <label for="mChinh">Món chính</label>
+      <textarea id="mChinh" class="menuText" placeholder="Cầy hương đủ món:&#10;- Hấp xôi&#10;- Nướng than hoa&#10;Cơm trắng"></textarea>
+      <label for="mTrang">Tráng miệng</label>
+      <textarea id="mTrang" class="menuText" placeholder="Hoa quả thập cẩm"></textarea>
+      <div class="hint">Mỗi dòng một món. Dòng có dấu <b>:</b> ở cuối sẽ in đậm; dòng bắt đầu bằng <b>-</b> là món con, in nghiêng. Ô nào để trống thì mục đó không hiện. Nhiều món quá thì chữ tự thu nhỏ cho vừa trang.</div>
+      <canvas id="menuPreview"></canvas>
+      <div class="btns">
+        <button class="primary" id="btnMenuPdf">Xuất PDF thực đơn</button>
+        <button id="btnMenuImg">Lưu ảnh</button>
+      </div>
+    </details>
+
     <details class="card">
       <summary>Logo và font</summary>
       <label for="logoFile">Thay logo (không bắt buộc)</label>
@@ -177,7 +197,7 @@
   </div>
 </div>
 <div class="modal" id="imgModal">
-  <p><b>Điện thoại:</b> nhấn giữ vào ảnh rồi chọn Lưu. <b>Máy tính:</b> bấm chuột phải rồi chọn Lưu hình ảnh. Khi in đặt khổ 220 × 100 mm.</p>
+  <p><b>Điện thoại:</b> nhấn giữ vào ảnh rồi chọn Lưu. <b>Máy tính:</b> bấm chuột phải rồi chọn Lưu hình ảnh. Khi in đặt khổ <span id="imgSize">220 × 100 mm</span>.</p>
   <img id="imgOut" alt="Ảnh biển tên để lưu">
   <div class="bar"><button class="wide" id="iClose">Đóng</button></div>
 </div>
@@ -381,6 +401,153 @@ function renderPlate(canvas, p, pxPerMM) {
   return canvas;
 }
 
+/* ===== Thực đơn A5 (148 × 210 mm) ===== */
+const MENU_W = 148, MENU_H = 210;
+const renderMenu = (() => {
+  const MW = MENU_W, MH = MENU_H;
+  const C = { bg: '#FBF5E8', gold: '#C8963E', goldD: '#B07D2A', grain: '#E2A936', green: '#163F2A', ink: '#2E382C', leaf: '#6E9A3C', leafL: '#9DBE57' };
+  const F = { title: '"Playfair Display", Georgia, serif', body: 'Lora, Georgia, serif' };
+  const ZONE = { top: 48, bottom: 180, maxW: 104 };      // vùng chữ: dưới tiêu đề, trên sóng lúa
+  function parse(t) {                                     // "-" đầu dòng: món con; ":" cuối dòng: in đậm
+    return (t || '').split('\n').map(s => s.trim()).filter(Boolean).map(s =>
+      /^[-–+•]/.test(s) ? { sub: true, text: s.replace(/^[-–+•]\s*/, '') } : { sub: false, bold: /:$/.test(s), text: s });
+  }
+  function star(ctx, x, y, r) {
+    ctx.beginPath(); ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+  }
+  function rule(ctx, y, half) {                           // đường kẻ vàng mờ dần hai đầu, ngôi sao ở giữa
+    const g = ctx.createLinearGradient(MW / 2 - half, 0, MW / 2 + half, 0);
+    g.addColorStop(0, 'rgba(200,150,62,0)'); g.addColorStop(0.5, C.gold); g.addColorStop(1, 'rgba(200,150,62,0)');
+    ctx.strokeStyle = g; ctx.lineWidth = 0.3;
+    ctx.beginPath(); ctx.moveTo(MW / 2 - half, y); ctx.lineTo(MW / 2 - 2.4, y); ctx.moveTo(MW / 2 + 2.4, y); ctx.lineTo(MW / 2 + half, y); ctx.stroke();
+    ctx.fillStyle = C.gold; star(ctx, MW / 2, y, 1.7);
+  }
+  function diamond(ctx, x, y, r) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fill(); }
+  function sprig(ctx, x, y, dir, k) {                     // nhánh lá hai bên nhãn mục
+    ctx.save(); ctx.translate(x, y); ctx.scale(dir * k, k);
+    ctx.strokeStyle = C.gold; ctx.fillStyle = C.gold; ctx.lineWidth = 0.3;
+    ctx.beginPath(); ctx.moveTo(0, 0.6); ctx.quadraticCurveTo(-5, 0.8, -10, -0.6); ctx.stroke();
+    for (const [t, up] of [[2.5, 1], [4.5, -1], [6.5, 1], [8.5, -1], [10, 1]]) {
+      ctx.save(); ctx.translate(-t, 0.7 - t * 0.12); ctx.rotate(up * 0.75 + Math.PI);
+      ctx.beginPath(); ctx.ellipse(-1.1, 0, 1.2, 0.42, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    ctx.restore();
+  }
+  function grain(ctx, x, y, a, s = 1) {
+    ctx.save(); ctx.translate(x, y); ctx.rotate(a);
+    ctx.beginPath(); ctx.ellipse(0, 0, 1.5 * s, 0.62 * s, 0, 0, Math.PI * 2);
+    ctx.fillStyle = C.grain; ctx.fill(); ctx.strokeStyle = C.goldD; ctx.lineWidth = 0.08; ctx.stroke(); ctx.restore();
+  }
+  function qpt(p, t) { const u = 1 - t; return [u * u * p[0] + 2 * u * t * p[2] + t * t * p[4], u * u * p[1] + 2 * u * t * p[3] + t * t * p[5]]; }
+  function stalk(ctx, p, n) {                             // cọng lúa cong, hạt mọc so le ở nửa ngọn
+    ctx.strokeStyle = '#B8933A'; ctx.lineWidth = 0.35;
+    ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.quadraticCurveTo(p[2], p[3], p[4], p[5]); ctx.stroke();
+    for (let i = 0; i < n; i++) {
+      const t = 0.5 + 0.5 * i / (n - 1), [x, y] = qpt(p, t), [x2, y2] = qpt(p, Math.min(1, t + 0.01));
+      const a = Math.atan2(y2 - y, x2 - x), side = i % 2 ? 1 : -1;
+      grain(ctx, x + Math.cos(a + side * Math.PI / 2) * 1.1, y + Math.sin(a + side * Math.PI / 2) * 1.1, a + side * 0.55, 1 - 0.25 * t);
+    }
+  }
+  function blade(ctx, p, w, col) {                        // lá lúa
+    const [x0, y0, cx, cy, x1, y1] = p, nx = -(y1 - y0), ny = x1 - x0, L = Math.hypot(nx, ny);
+    ctx.beginPath(); ctx.moveTo(x0, y0);
+    ctx.quadraticCurveTo(cx + nx / L * w, cy + ny / L * w, x1, y1);
+    ctx.quadraticCurveTo(cx - nx / L * w, cy - ny / L * w, x0, y0);
+    ctx.fillStyle = col; ctx.fill();
+  }
+  function decor(ctx) {
+    blade(ctx, [152, 128, 140, 40, 108, 9], 2.4, C.leaf);           // góc trên phải
+    blade(ctx, [152, 100, 132, 45, 118, 18], 1.6, C.leafL);
+    blade(ctx, [152, 140, 150, 80, 132, 30], 1.5, C.leaf);
+    stalk(ctx, [150, 105, 143, 18, 118, 40], 13);
+    stalk(ctx, [150, 95, 136, 22, 124, 52], 11);
+    stalk(ctx, [150, 80, 146, 30, 132, 58], 9);
+    blade(ctx, [-4, 205, 2, 150, 26, 112], 2.4, C.leaf);            // góc dưới trái, giữ sát mép để không chạm chữ
+    blade(ctx, [-4, 190, 8, 150, 28, 132], 1.6, C.leafL);
+    blade(ctx, [-4, 170, -2, 140, 12, 108], 1.5, C.leaf);
+    stalk(ctx, [-2, 200, 2, 122, 22, 128], 13);
+    stalk(ctx, [-2, 192, 0, 132, 16, 146], 11);
+    stalk(ctx, [-2, 184, 6, 150, 25, 160], 9);
+    grain(ctx, 137, 76, -0.9, 1.1); grain(ctx, 132, 172, -0.5, 1.2); grain(ctx, 14, 102, 0.6); grain(ctx, 124, 180, 0.3, 0.9);
+    ctx.fillStyle = 'rgba(190,212,128,0.55)';                        // sóng đồng lúa
+    ctx.beginPath(); ctx.moveTo(0, 196); ctx.bezierCurveTo(40, 182, 80, 204, 150, 180); ctx.lineTo(150, 212); ctx.lineTo(0, 212); ctx.fill();
+    ctx.fillStyle = 'rgba(122,164,74,0.85)';
+    ctx.beginPath(); ctx.moveTo(0, 203); ctx.bezierCurveTo(50, 190, 90, 210, 150, 190); ctx.lineTo(150, 212); ctx.lineTo(0, 212); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.9)'; ctx.lineWidth = 0.5;
+    ctx.beginPath(); ctx.moveTo(0, 200); ctx.bezierCurveTo(50, 187, 90, 207, 150, 186); ctx.stroke();
+  }
+  function frame(ctx) {                                   // khung vàng đôi, hình thoi nhỏ ở bốn góc
+    ctx.strokeStyle = C.gold;
+    ctx.lineWidth = 0.45; ctx.strokeRect(3.5, 3.5, MW - 7, MH - 7);
+    ctx.lineWidth = 0.22; ctx.strokeRect(5.2, 5.2, MW - 10.4, MH - 10.4);
+    ctx.fillStyle = C.gold;
+    for (const [x, y] of [[5.2, 5.2], [MW - 5.2, 5.2], [5.2, MH - 5.2], [MW - 5.2, MH - 5.2]]) diamond(ctx, x, y, 1.1);
+  }
+  function logo(ctx) {                                    // logo gốc thu nhỏ, bỏ ô nền trắng
+    if (typeof LOGO_PATHS === 'undefined') return;
+    const s = 0.53; ctx.save(); ctx.translate(MW / 2 - 110 * s, 10 - 8.505 * s); ctx.scale(s, s); ctx.lineWidth = 0.093;
+    for (const [k, d] of LOGO_PATHS) {
+      if (k === 'w') continue;
+      if (k === 's') { ctx.strokeStyle = LOGO_COLOR.s; ctx.stroke(new Path2D(d)); }
+      else { ctx.fillStyle = LOGO_COLOR[k || 'y']; ctx.fill(new Path2D(d)); }
+    }
+    ctx.restore();
+  }
+  function measure(ctx, secs, k) {
+    let h = 0, w = 0;
+    secs.forEach((s, i) => {
+      h += 10.6 * k;
+      for (const L of s.lines) {
+        ctx.font = L.sub ? `italic 400 ${4.1 * k}px ${F.body}` : `${L.bold ? 700 : 400} ${4.6 * k}px ${F.body}`;
+        w = Math.max(w, (L.sub ? 12.5 : 6) * k + ctx.measureText(L.text).width);
+        h += (L.sub ? 5.3 : 6.4) * k;
+      }
+      if (i < secs.length - 1) h += 7 * k;
+    });
+    return { h, w };
+  }
+  return function (canvas, m, px) {
+    canvas.width = Math.round(MW * px); canvas.height = Math.round(MH * px);
+    const ctx = canvas.getContext('2d'); ctx.setTransform(px, 0, 0, px, 0, 0);
+    ctx.fillStyle = C.bg; ctx.fillRect(0, 0, MW, MH);
+    ctx.save(); ctx.beginPath(); ctx.rect(3.5, 3.5, MW - 7, MH - 7); ctx.clip(); decor(ctx); ctx.restore();
+    frame(ctx); logo(ctx);
+    rule(ctx, 25, 26);
+    ctx.fillStyle = C.green; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+    ctx.font = `700 13px ${F.title}`; ctx.fillText(upper(m.title) || 'THỰC ĐƠN', MW / 2, 37.6, 100);
+    rule(ctx, 42.2, 30);
+    const secs = [['KHAI VỊ', m.khai], ['MÓN CHÍNH', m.chinh], ['TRÁNG MIỆNG', m.trang]].map(([h, t]) => ({ h, lines: parse(t) })).filter(s => s.lines.length);
+    if (!secs.length) return canvas;
+    const zh = ZONE.bottom - ZONE.top;
+    let k = 1, M = measure(ctx, secs, 1);
+    if (M.h > zh || M.w > ZONE.maxW) { k = Math.min(zh / M.h, ZONE.maxW / M.w); M = measure(ctx, secs, k); }
+    const left = (MW - M.w) / 2;
+    let y = ZONE.top + Math.max(0, (zh - M.h) / 2) * 0.35;
+    secs.forEach((s, i) => {
+      ctx.font = `700 ${5.2 * k}px ${F.title}`; ctx.textAlign = 'center';
+      const pw = Math.max(46 * k, ctx.measureText(s.h).width + 18 * k), ph = 7.6 * k, cy = y + ph / 2;
+      const x0 = MW / 2 - pw / 2, r = ph / 2;               // nhãn bo tròn hai đầu (không dùng roundRect cho máy cũ)
+      ctx.beginPath(); ctx.arc(x0 + r, cy, r, Math.PI / 2, Math.PI * 1.5); ctx.arc(x0 + pw - r, cy, r, -Math.PI / 2, Math.PI / 2); ctx.closePath();
+      ctx.fillStyle = '#FBEFD9'; ctx.fill(); ctx.strokeStyle = C.gold; ctx.lineWidth = 0.35; ctx.stroke();
+      sprig(ctx, MW / 2 - pw / 2 - 1.2 * k, cy, 1, k); sprig(ctx, MW / 2 + pw / 2 + 1.2 * k, cy, -1, k);
+      ctx.fillStyle = C.green; ctx.fillText(s.h, MW / 2, cy + 1.85 * k);
+      y += ph + 3 * k; ctx.textAlign = 'left';
+      for (const L of s.lines) {
+        const step = (L.sub ? 5.3 : 6.4) * k, base = y + step * 0.72;
+        if (L.sub) { ctx.fillStyle = C.ink; ctx.font = `italic 400 ${4.1 * k}px ${F.body}`; ctx.fillText('–', left + 8.6 * k, base); ctx.fillText(L.text, left + 12.5 * k, base); }
+        else {
+          ctx.fillStyle = C.gold; diamond(ctx, left + 1.4 * k, base - 1.35 * k, 1.05 * k);
+          ctx.fillStyle = C.ink; ctx.font = `${L.bold ? 700 : 400} ${4.6 * k}px ${F.body}`; ctx.fillText(L.text, left + 6 * k, base);
+        }
+        y += step;
+      }
+      if (i < secs.length - 1) { y += 3 * k; rule(ctx, y, 22); y += 4 * k; }
+    });
+    return canvas;
+  };
+})();
+
 /* ===== Dữ liệu ===== */
 let plates = JSON.parse(store.getItem('bt_plates') || '[]');
 let editingId = null;
@@ -504,26 +671,27 @@ document.addEventListener('keydown', e => {
 });
 
 /* ===== Lưu ảnh (dự phòng khi trình duyệt trong Zalo chặn tải PDF) ===== */
-function openImage(p) {
-  const c = renderPlate(document.createElement('canvas'), p, EXPORT_PX_PER_MM);
+function openImage(p, render = renderPlate, size = '220 × 100 mm') {
+  const c = render(document.createElement('canvas'), p, EXPORT_PX_PER_MM);
+  $('imgSize').textContent = size;
   $('imgOut').src = c.toDataURL('image/jpeg', 0.95); c.width = c.height = 0;
   $('modal').classList.remove('open'); $('imgModal').classList.add('open');
 }
 $('iClose').onclick = () => $('imgModal').classList.remove('open');
 
 /* ===== Xuất PDF (tự tạo file ngay trong trang) ===== */
-function buildPdf(arr) {
+function buildPdf(arr, render = renderPlate, wmm = W, hmm = H) {   // wmm, hmm: khổ trang (mm)
   const enc = new TextEncoder(), parts = [], offsets = []; let len = 0;
   const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
   const obj = (n, ...body) => { offsets[n] = len; put(`${n} 0 obj\n`); body.forEach(put); put('\nendobj\n'); };
-  const pw = (W * 72 / 25.4).toFixed(3), ph = (H * 72 / 25.4).toFixed(3);
+  const pw = (wmm * 72 / 25.4).toFixed(3), ph = (hmm * 72 / 25.4).toFixed(3);
   const canvas = document.createElement('canvas');
   put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
   obj(1, '<</Type/Catalog/Pages 2 0 R>>');
   obj(2, `<</Type/Pages/Count ${arr.length}/Kids[${arr.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
   arr.forEach((p, i) => {
     const n = 3 + i * 3;
-    renderPlate(canvas, p, EXPORT_PX_PER_MM);
+    render(canvas, p, EXPORT_PX_PER_MM);
     const bin = atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]);
     const jpg = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
     const draw = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
@@ -538,10 +706,10 @@ function buildPdf(arr) {
   canvas.width = canvas.height = 0;
   return new Blob(parts, { type: 'application/pdf' });
 }
-function downloadPdf(arr, name) {
+function downloadPdf(arr, name, ...page) {                   // page: hàm vẽ và khổ trang, bỏ trống là biển tên
   if (!arr.length) { toast('Danh sách đang trống.'); return; }
   let pdf;
-  try { pdf = buildPdf(arr); } catch { toast('Không tạo được PDF. Hãy thử xuất ít trang hơn.'); return; }
+  try { pdf = buildPdf(arr, ...page); } catch { toast('Không tạo được PDF. Hãy thử xuất ít trang hơn.'); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
   toast(`Đã tạo PDF ${arr.length} trang: ${name}. Không thấy file thì mở trang bằng Chrome/Safari hoặc bấm Lưu ảnh.`);
@@ -595,9 +763,33 @@ $('btnFontReset').onclick = () => {
   applyFonts(); refresh();
 };
 
+/* ===== Thực đơn: nhập, xem trước, xuất ===== */
+const MENU_FIELDS = { mTitle: 'title', mKhai: 'khai', mChinh: 'chinh', mTrang: 'trang' };
+function menuData() { const m = {}; for (const [id, k] of Object.entries(MENU_FIELDS)) m[k] = $(id).value; return m; }
+function drawMenuPreview() { renderMenu($('menuPreview'), menuData(), 3); }
+{
+  let saved = {}; try { saved = JSON.parse(store.getItem('bt_menu')) || {}; } catch {}
+  for (const [id, k] of Object.entries(MENU_FIELDS)) {
+    $(id).value = saved[k] || '';
+    $(id).addEventListener('input', () => { try { store.setItem('bt_menu', JSON.stringify(menuData())); } catch {} drawMenuPreview(); });
+  }
+}
+$('btnMenuPdf').onclick = () => downloadPdf([menuData()], 'thuc-don-a5.pdf', renderMenu, MENU_W, MENU_H);
+$('btnMenuImg').onclick = () => openImage(menuData(), renderMenu, 'A5 (148 × 210 mm)');
+function loadMenuFonts() {                                   // Playfair Display (tiêu đề) và Lora (món ăn), đều có tiếng Việt
+  const l = document.createElement('link'); l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Lora:ital,wght@0,400;0,700;1,400&display=swap';
+  document.head.append(l);
+  return new Promise(r => { l.onload = l.onerror = r; })
+    .then(() => Promise.all(['700 10px "Playfair Display"', '400 10px Lora', '700 10px Lora', 'italic 400 10px Lora'].map(f => document.fonts.load(f, 'THỰC ĐƠN ộữ'))))
+    .catch(() => {});
+}
+
 /* ===== Khởi động ===== */
 (async () => {
-  if (window.innerWidth > 960) $('bulkBox').open = true;
+  if (window.innerWidth > 960) { $('bulkBox').open = true; $('menuBox').open = true; }
+  drawMenuPreview();
+  loadMenuFonts().then(drawMenuPreview);
   await setupFonts();
   await loadSavedLogo();
   refresh();
