@@ -105,7 +105,7 @@
     <div class="card">
       <h2 id="formTitle">Thêm biển tên</h2>
       <label for="fTpl">Mẫu biển</label>
-      <select id="fTpl"><option value="noi">Nội ngành (có logo)</option><option value="ngoai">Ngoại ngành (nền đỏ, chữ trắng)</option><option value="dang">Biển Đảng (nền đỏ, chữ vàng)</option></select>
+      <select id="fTpl"><option value="noi">Nội ngành (có logo)</option><option value="noi2">Nội ngành nền trắng (logo trên nền đỏ)</option><option value="ngoai">Ngoại ngành (nền đỏ, chữ trắng)</option><option value="dang">Biển Đảng (nền đỏ, chữ vàng)</option></select>
       <div class="row">
         <div class="narrow">
           <label for="fPrefix">Danh xưng</label>
@@ -131,7 +131,7 @@
       <textarea id="bulk" aria-label="Danh sách biển, mỗi dòng một biển" placeholder="Bà Nguyễn Thị B | Phó Giám đốc Chi nhánh miền Bắc&#10;Ông Nguyễn Văn A | Giám đốc Chi nhánh Hà Nội"></textarea>
       <div class="hint">Mỗi dòng một biển: <b>Tên | Chức danh</b>. Muốn chức danh nhiều dòng: <b>Tên | dòng 1 | dòng 2 | dòng 3</b>. Có thể dán các cột trực tiếp từ Excel.</div>
       <label for="bulkTpl">Mẫu áp dụng</label>
-      <select id="bulkTpl"><option value="noi">Nội ngành (có logo)</option><option value="ngoai">Ngoại ngành (nền đỏ, chữ trắng)</option><option value="dang">Biển Đảng (nền đỏ, chữ vàng)</option></select>
+      <select id="bulkTpl"><option value="noi">Nội ngành (có logo)</option><option value="noi2">Nội ngành nền trắng (logo trên nền đỏ)</option><option value="ngoai">Ngoại ngành (nền đỏ, chữ trắng)</option><option value="dang">Biển Đảng (nền đỏ, chữ vàng)</option></select>
       <div class="btns"><button class="primary" id="btnBulk">Thêm tất cả</button></div>
     </details>
 
@@ -205,6 +205,7 @@ const TPL = {
            center: H / 2, maxH: 64, nameMaxW: 196, titleMaxW: 196, titleFont: 'name', frame: 4 }
 };
 TPL.dang = { ...TPL.ngoai, label: 'Biển Đảng', ink: '#FFDE00', gap: 11.5 };
+TPL.noi2 = { ...TPL.noi, label: 'Nội ngành nền trắng', bg: '#fff', ink: RED, headerBg: RED, logoInk: '#fff' };
 const tplOf = p => TPL[p.tpl] || TPL.noi;
 const PREVIEW_PX_PER_MM = 4;            // xem trên màn hình
 const EXPORT_PX_PER_MM = 300 / 25.4;    // 300 dpi khi tải xuống
@@ -285,18 +286,18 @@ function loadSavedLogo() {
 }
 // Logo có sẵn (logo.js): w nền trắng, t chữ, g xanh, r đỏ, y hạt lúa (để trống cũng là hạt lúa), s viền hạt lúa
 const LOGO_COLOR = { w: '#fff', t: RED, g: '#063F2B', r: RED, y: '#FFD400', s: '#98202F' };
-function drawDefaultLogo(ctx) {
+function drawDefaultLogo(ctx, ink = RED) {                  // ink: màu chữ AGRIBANK
   if (typeof LOGO_PATHS === 'undefined') return;
   ctx.save(); ctx.lineWidth = 0.093;
   for (const [k, d] of LOGO_PATHS) {
     if (k === 's') { ctx.strokeStyle = LOGO_COLOR.s; ctx.stroke(new Path2D(d)); }
-    else { ctx.fillStyle = LOGO_COLOR[k || 'y']; ctx.fill(new Path2D(d)); }
+    else { ctx.fillStyle = k === 't' ? ink : LOGO_COLOR[k || 'y']; ctx.fill(new Path2D(d)); }
   }
   ctx.restore();
 }
-function drawHeader(ctx) {
-  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, HEADER_H);
-  if (!logoImg) { drawDefaultLogo(ctx); return; }
+function drawHeader(ctx, T) {
+  ctx.fillStyle = T.headerBg || '#fff'; ctx.fillRect(0, 0, W, HEADER_H);
+  if (!logoImg) { drawDefaultLogo(ctx, T.logoInk); return; }
   const r = Math.min(LOGO_MAX.w / logoImg.width, LOGO_MAX.h / logoImg.height);
   const w = logoImg.width * r, h = logoImg.height * r;
   ctx.drawImage(logoImg, (W - w) / 2, (HEADER_H - h) / 2, w, h);
@@ -365,7 +366,7 @@ function renderPlate(canvas, p, pxPerMM) {
   ctx.setTransform(pxPerMM, 0, 0, pxPerMM, 0, 0);
   const T = tplOf(p);
   ctx.fillStyle = T.bg; ctx.fillRect(0, 0, W, H);
-  if (!T.frame) drawHeader(ctx);
+  if (!T.frame) drawHeader(ctx, T);
   ctx.fillStyle = T.ink || '#fff';
   layoutText(ctx, fullName(p) || 'HỌ VÀ TÊN', (p.title || '').split('\n').map(upper).filter(Boolean), T);
   if (T.frame) {                                             // ngoại ngành, Đảng: khung mảnh cùng màu chữ
