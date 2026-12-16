@@ -46,6 +46,7 @@
   .item canvas { width:100%; height:auto; display:block; cursor:zoom-in; box-shadow:0 1px 3px rgba(0,0,0,.12); }
   .item .meta { font-size:12px; color:var(--muted); margin:8px 0 6px; }
   .item .btns { margin-top:0; gap:6px; }
+  .item canvas.one { width:50%; margin:0 auto; }
   .item.editing { outline:2px solid var(--red); }
   .pick { display:flex; align-items:center; gap:8px; margin:0; font-size:13px; font-weight:500; cursor:pointer; }
   .pick input { width:18px; height:18px; margin:0; flex:none; accent-color:var(--red); }
@@ -54,6 +55,9 @@
   .modal.open { display:flex; }
   .modal canvas { max-width:92vw; background:#fff; }
   .modal img { max-width:92vw; max-height:60vh; background:#fff; }
+  .imgs { display:flex; gap:12px; justify-content:center; max-width:92vw; }
+  .imgs img { min-width:0; object-fit:contain; }
+  .imgs img:not(:only-child) { max-width:45vw; }
   .modal p { color:#fff; margin:0; max-width:560px; text-align:center; font-size:15px; line-height:1.5; }
   .modal .bar { display:flex; gap:8px; align-items:center; color:#fff; }
   .badge { font-size:12px; background:#fde8ed; color:var(--red); padding:2px 8px; border-radius:99px; }
@@ -98,7 +102,7 @@
 <header class="top">
   <h1>Biển tên <span style="font-weight:400;font-size:14px;opacity:.85">— khổ 220 × 100 mm</span></h1>
   <div class="actions">
-    <button id="btnPdfSel" disabled>Xuất PDF trang đã chọn (0)</button>
+    <button id="btnPdfSel" disabled>Xuất PDF đã chọn (0)</button>
     <button id="btnPdfAll">Xuất PDF tất cả</button>
   </div>
 </header>
@@ -145,7 +149,9 @@
         <canvas id="menuPreview" class="menuPage"></canvas>
         <canvas id="menuBack" class="menuPage"></canvas>
         <div class="btns">
-          <button class="primary" id="btnMenuPdf">Xuất PDF thực đơn</button>
+          <button class="primary" id="btnMenuSave">Thêm vào danh sách</button>
+          <button id="btnMenuCancel" style="display:none">Huỷ sửa</button>
+          <button id="btnMenuPdf">Xuất PDF thực đơn</button>
           <button id="btnMenuImg">Lưu ảnh mặt trước</button>
           <button id="btnMenuImgBack">Lưu ảnh mặt sau</button>
         </div>
@@ -180,7 +186,7 @@
 
   <section>
     <div class="listHead">
-      <h2>Danh sách biển tên <span class="badge" id="count">0</span></h2>
+      <h2>Danh sách <span class="badge" id="count">0</span></h2>
       <div>
         <label class="pick"><input type="checkbox" id="pickAll">Chọn tất cả</label>
         <button class="small danger" id="btnClear">Xoá tất cả</button>
@@ -204,7 +210,7 @@
 </div>
 <div class="modal" id="imgModal">
   <p><b>Điện thoại:</b> nhấn giữ vào ảnh rồi chọn Lưu. <b>Máy tính:</b> bấm chuột phải rồi chọn Lưu hình ảnh. Khi in đặt khổ <span id="imgSize">220 × 100 mm</span>.</p>
-  <img id="imgOut" alt="Ảnh biển tên để lưu">
+  <div id="imgOut" class="imgs"></div>
   <div class="bar"><button class="wide" id="iClose">Đóng</button></div>
 </div>
 
@@ -725,7 +731,27 @@ const renderMenu = (() => {
 
 /* ===== Dữ liệu ===== */
 let plates = JSON.parse(store.getItem('bt_plates') || '[]');
-let editingId = null;
+let editingId = null, editingMenu = false, menuDraft = null;   // menuDraft: thực đơn đang gõ dở, giữ lại trong lúc sửa mục khác
+const isMenu = p => p.tpl === 'menu';
+/* Mỗi mục trong danh sách thành các trang in: biển tên 1 trang; thực đơn 1 trang, thêm mặt sau nếu có tên bàn */
+function pagesOf(p) {
+  if (!isMenu(p)) return [{ p, render: renderPlate, w: W, h: H }];
+  const ban = (p.ban || '').trim(), page = q => ({ p: q, render: renderMenu, w: MENU_W, h: MENU_H });
+  return ban ? [page(p), page({ back: ban })] : [page(p)];
+}
+const SHEET_GAP = 6;
+function sheetSize(p) { const g = pagesOf(p); return { w: g.reduce((s, x) => s + x.w, 0) + SHEET_GAP * (g.length - 1), h: g[0].h }; }
+function renderSheet(canvas, p, px) {                        // ảnh xem trong danh sách: các mặt đặt cạnh nhau
+  const g = pagesOf(p);
+  if (g.length === 1) return g[0].render(canvas, g[0].p, px);
+  const s = sheetSize(p); canvas.width = Math.round(s.w * px); canvas.height = Math.round(s.h * px);
+  const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  let x = 0;
+  for (const q of g) { ctx.drawImage(q.render(document.createElement('canvas'), q.p, px), Math.round(x * px), 0); x += q.w + SHEET_GAP; }
+  return canvas;
+}
+const itemLabel = p => isMenu(p) ? `Thực đơn A5 · ${(p.ban || '').trim() || 'chỉ mặt trước'}` : `${tplOf(p).label} · ${fullName(p)}`;
+const listName = arr => arr.every(isMenu) ? 'thuc-don' : arr.some(isMenu) ? 'bien-ten-va-thuc-don' : 'bien-ten';
 const save = () => store.setItem('bt_plates', JSON.stringify(plates));
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 let toastTimer;
@@ -734,7 +760,7 @@ function formData() { return { tpl: $('fTpl').value, prefix: $('fPrefix').value,
 function updateLive() { renderPlate($('livePreview'), formData(), PREVIEW_PX_PER_MM); }
 function refresh() { updateLive(); renderList(); }
 function slug(p) {
-  return (fullName(p) || 'bien-ten').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/Đ/g, 'D').replace(/đ/g, 'd')
+  return (isMenu(p) ? 'thuc don ' + (p.ban || '') : fullName(p) || 'bien-ten').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/Đ/g, 'D').replace(/đ/g, 'd')
     .replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase();
 }
 
@@ -742,7 +768,7 @@ function slug(p) {
 const selected = new Set();
 function updateSelection() {
   const n = selected.size;
-  $('btnPdfSel').textContent = `Xuất PDF trang đã chọn (${n})`; $('btnPdfSel').disabled = !n;
+  $('btnPdfSel').textContent = `Xuất PDF đã chọn (${n})`; $('btnPdfSel').disabled = !n;
   $('btnPdfAll').disabled = !plates.length;
   $('pickAll').checked = n > 0 && n === plates.length;
   $('pickAll').indeterminate = n > 0 && n < plates.length;
@@ -751,16 +777,17 @@ function renderList() {
   const list = $('list'); list.innerHTML = '';
   $('count').textContent = plates.length;
   updateSelection();
-  if (!plates.length) { list.innerHTML = '<div class="empty">Chưa có biển tên nào. Nhập thông tin rồi bấm "Thêm vào danh sách".</div>'; return; }
+  if (!plates.length) { list.innerHTML = '<div class="empty">Danh sách đang trống. Nhập biển tên hoặc thực đơn rồi bấm "Thêm vào danh sách".</div>'; return; }
   plates.forEach((p, i) => {
     const div = document.createElement('div'); div.className = 'item' + (p.id === editingId ? ' editing' : '');
-    const c = renderPlate(document.createElement('canvas'), p, 2.5);
+    const c = renderSheet(document.createElement('canvas'), p, 2.5);
+    if (isMenu(p) && pagesOf(p).length === 1) c.className = 'one';
     c.title = 'Bấm để xem lớn'; c.onclick = () => openModal(i);
     const meta = document.createElement('div'); meta.className = 'meta';
     const pick = document.createElement('label'); pick.className = 'pick';
     const cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = selected.has(p.id);
     cb.onchange = () => { cb.checked ? selected.add(p.id) : selected.delete(p.id); updateSelection(); };
-    pick.append(cb, `Trang ${i + 1} · ${tplOf(p).label} · ${fullName(p)}`); meta.append(pick);
+    pick.append(cb, `${i + 1}. ${itemLabel(p)}`); meta.append(pick);
     const b = document.createElement('div'); b.className = 'btns';
     b.innerHTML = '<button class="small" data-a="view">Xem</button><button class="small" data-a="edit">Sửa</button><button class="small" data-a="pdf">Xuất PDF</button>'
       + '<button class="small" data-a="img">Lưu ảnh</button><button class="small" data-a="dup">Nhân bản</button><button class="small danger" data-a="del">Xoá</button>';
@@ -778,14 +805,21 @@ function renderList() {
 }
 function startEdit(id) {
   const p = plates.find(x => x.id === id); if (!p) return;
-  editingId = id;
-  $('fTpl').value = p.tpl || 'noi'; $('fPrefix').value = p.prefix; $('fName').value = p.name; $('fTitle').value = p.title;
-  $('formTitle').textContent = 'Sửa biển tên'; $('btnSave').textContent = 'Lưu thay đổi'; $('btnCancel').style.display = '';
-  applyKind(); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' });
+  restoreMenuDraft();
+  editingId = id; editingMenu = isMenu(p); $('fTpl').value = p.tpl || 'noi';
+  if (editingMenu) { menuDraft = menuData(); setMenuFields(p); }
+  else { $('fPrefix').value = p.prefix; $('fName').value = p.name; $('fTitle').value = p.title; }
+  editButtons(); applyKind(); refresh(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
+function editButtons() {
+  for (const [b, c, on] of [['btnSave', 'btnCancel', editingId && !editingMenu], ['btnMenuSave', 'btnMenuCancel', editingId && editingMenu]]) {
+    $(b).textContent = on ? 'Lưu thay đổi' : 'Thêm vào danh sách'; $(c).style.display = on ? '' : 'none';
+  }
+}
+function restoreMenuDraft() { if (menuDraft) { setMenuFields(menuDraft); menuDraft = null; } }
 function cancelEdit() {
-  editingId = null; $('fName').value = ''; $('fTitle').value = '';
-  $('formTitle').textContent = 'Thêm biển tên'; $('btnSave').textContent = 'Thêm vào danh sách'; $('btnCancel').style.display = 'none';
+  if (!editingMenu) { $('fName').value = ''; $('fTitle').value = ''; }
+  editingId = null; editingMenu = false; restoreMenuDraft(); editButtons(); applyKind();
   refresh();
 }
 $('btnSave').onclick = () => {
@@ -795,7 +829,14 @@ $('btnSave').onclick = () => {
   else { plates.push({ id: uid(), ...d }); toast(`Đã thêm biển thứ ${plates.length}.`); }
   save(); cancelEdit();
 };
-$('btnCancel').onclick = cancelEdit;
+$('btnCancel').onclick = $('btnMenuCancel').onclick = cancelEdit;
+$('btnMenuSave').onclick = () => {
+  const d = { tpl: 'menu', ...menuData() };
+  if (![d.khai, d.chinh, d.trang].some(s => s.trim())) { toast('Vui lòng nhập ít nhất một món.'); $('mKhai').focus(); return; }
+  if (editingId) { Object.assign(plates.find(x => x.id === editingId), d); save(); cancelEdit(); toast('Đã lưu thay đổi.'); return; }
+  plates.push({ id: uid(), ...d }); save(); renderList();       // giữ lại các món để chỉ cần đổi tên bàn rồi thêm tiếp
+  toast('Đã thêm thực đơn vào danh sách. Làm bàn khác thì đổi tên bàn rồi bấm thêm tiếp.');
+};
 ['fTpl', 'fPrefix', 'fName', 'fTitle'].forEach(id => $(id).addEventListener('input', updateLive));
 $('btnBulk').onclick = () => {
   const lines = $('bulk').value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
@@ -819,7 +860,7 @@ let clearTimer;
 $('btnClear').onclick = () => {                              // bấm lần hai mới xoá
   const b = $('btnClear'), reset = () => { clearTimeout(clearTimer); delete b.dataset.ask; b.textContent = 'Xoá tất cả'; };
   if (!plates.length) return;
-  if (!b.dataset.ask) { b.dataset.ask = '1'; b.textContent = `Bấm lại để xoá ${plates.length} biển`; clearTimer = setTimeout(reset, 4000); return; }
+  if (!b.dataset.ask) { b.dataset.ask = '1'; b.textContent = `Bấm lại để xoá ${plates.length} mục`; clearTimer = setTimeout(reset, 4000); return; }
   reset(); plates = []; selected.clear(); save(); cancelEdit();
 };
 
@@ -827,8 +868,8 @@ $('btnClear').onclick = () => {                              // bấm lần hai 
 let mIndex = 0;
 function openModal(i) { mIndex = i; drawModal(); $('modal').classList.add('open'); }
 function drawModal() {
-  const dpr = window.devicePixelRatio || 1, cssW = Math.min(1320, window.innerWidth * 0.92, window.innerHeight * 0.72 * W / H);
-  renderPlate($('modalCanvas'), plates[mIndex], cssW * dpr / W);
+  const s = sheetSize(plates[mIndex]), dpr = window.devicePixelRatio || 1, cssW = Math.min(1320, window.innerWidth * 0.92, window.innerHeight * 0.72 * s.w / s.h);
+  renderSheet($('modalCanvas'), plates[mIndex], cssW * dpr / s.w);
   $('modalCanvas').style.width = cssW + 'px';
   $('mPos').textContent = `${mIndex + 1} / ${plates.length}`;
 }
@@ -846,27 +887,31 @@ document.addEventListener('keydown', e => {
 });
 
 /* ===== Lưu ảnh (dự phòng khi trình duyệt trong Zalo chặn tải PDF) ===== */
-function openImage(p, render = renderPlate, size = '220 × 100 mm') {
-  const c = render(document.createElement('canvas'), p, EXPORT_PX_PER_MM);
-  $('imgSize').textContent = size;
-  $('imgOut').src = c.toDataURL('image/jpeg', 0.95); c.width = c.height = 0;
+function openImage(p, pages = pagesOf(p)) {
+  const c = document.createElement('canvas');
+  $('imgSize').textContent = isMenu(p) ? 'A5 (148 × 210 mm)' : '220 × 100 mm';
+  $('imgOut').replaceChildren(...pages.map(q => {
+    q.render(c, q.p, EXPORT_PX_PER_MM);
+    const im = new Image(); im.alt = 'Ảnh để lưu'; im.src = c.toDataURL('image/jpeg', 0.95); return im;
+  }));
+  c.width = c.height = 0;
   $('modal').classList.remove('open'); $('imgModal').classList.add('open');
 }
 $('iClose').onclick = () => $('imgModal').classList.remove('open');
 
 /* ===== Xuất PDF (tự tạo file ngay trong trang) ===== */
-function buildPdf(arr, render = renderPlate, wmm = W, hmm = H) {   // wmm, hmm: khổ trang (mm)
+function buildPdf(items) {                                   // mỗi trang giữ đúng khổ của nó
+  const arr = items.flatMap(pagesOf);
   const enc = new TextEncoder(), parts = [], offsets = []; let len = 0;
   const put = d => { const b = typeof d === 'string' ? enc.encode(d) : d; parts.push(b); len += b.length; };
   const obj = (n, ...body) => { offsets[n] = len; put(`${n} 0 obj\n`); body.forEach(put); put('\nendobj\n'); };
-  const pw = (wmm * 72 / 25.4).toFixed(3), ph = (hmm * 72 / 25.4).toFixed(3);
   const canvas = document.createElement('canvas');
   put('%PDF-1.4\n'); put(new Uint8Array([37, 226, 227, 207, 211, 10]));
   obj(1, '<</Type/Catalog/Pages 2 0 R>>');
   obj(2, `<</Type/Pages/Count ${arr.length}/Kids[${arr.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}]>>`);
-  arr.forEach((p, i) => {
-    const n = 3 + i * 3;
-    render(canvas, p, EXPORT_PX_PER_MM);
+  arr.forEach((g, i) => {
+    const n = 3 + i * 3, pw = (g.w * 72 / 25.4).toFixed(3), ph = (g.h * 72 / 25.4).toFixed(3);
+    g.render(canvas, g.p, EXPORT_PX_PER_MM);
     const bin = atob(canvas.toDataURL('image/jpeg', 0.95).split(',')[1]);
     const jpg = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
     const draw = `q ${pw} 0 0 ${ph} 0 0 cm /Im0 Do Q`;
@@ -881,18 +926,18 @@ function buildPdf(arr, render = renderPlate, wmm = W, hmm = H) {   // wmm, hmm: 
   canvas.width = canvas.height = 0;
   return new Blob(parts, { type: 'application/pdf' });
 }
-function downloadPdf(arr, name, ...page) {                   // page: hàm vẽ và khổ trang, bỏ trống là biển tên
+function downloadPdf(arr, name) {
   if (!arr.length) { toast('Danh sách đang trống.'); return; }
   let pdf;
-  try { pdf = buildPdf(arr, ...page); } catch { toast('Không tạo được PDF. Hãy thử xuất ít trang hơn.'); return; }
+  try { pdf = buildPdf(arr); } catch { toast('Không tạo được PDF. Hãy thử xuất ít trang hơn.'); return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(pdf); a.download = name;
   document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  toast(`Đã tạo PDF ${arr.length} trang: ${name}. Không thấy file thì mở trang bằng Chrome/Safari hoặc bấm Lưu ảnh.`);
+  toast(`Đã tạo PDF ${arr.flatMap(pagesOf).length} trang: ${name}. Không thấy file thì mở trang bằng Chrome/Safari hoặc bấm Lưu ảnh.`);
 }
-$('btnPdfAll').onclick = () => downloadPdf(plates, 'bien-ten-tat-ca.pdf');
+$('btnPdfAll').onclick = () => downloadPdf(plates, listName(plates) + '-tat-ca.pdf');
 $('btnPdfSel').onclick = () => {
   const arr = plates.filter(p => selected.has(p.id));        // giữ đúng thứ tự trong danh sách
-  downloadPdf(arr, arr.length === 1 ? slug(arr[0]) + '.pdf' : 'bien-ten-da-chon.pdf');
+  downloadPdf(arr, arr.length === 1 ? slug(arr[0]) + '.pdf' : listName(arr) + '-da-chon.pdf');
 };
 $('pickAll').onchange = e => { selected.clear(); if (e.target.checked) plates.forEach(p => selected.add(p.id)); renderList(); };
 
@@ -941,30 +986,31 @@ $('btnFontReset').onclick = () => {
 /* ===== Thực đơn: nhập, xem trước, xuất ===== */
 const MENU_FIELDS = { mTitle: 'title', mKhai: 'khai', mChinh: 'chinh', mTrang: 'trang', mBan: 'ban' };
 function menuData() { const m = {}; for (const [id, k] of Object.entries(MENU_FIELDS)) m[k] = $(id).value; return m; }
-function menuPages() { const m = menuData(), ban = m.ban.trim(); return ban ? [m, { back: ban }] : [m]; }   // mặt trước, rồi mặt sau nếu có tên bàn
+function setMenuFields(m) { for (const [id, k] of Object.entries(MENU_FIELDS)) $(id).value = m[k] || ''; }
+const menuItem = () => ({ tpl: 'menu', ...menuData() });
 function drawMenuPreview() {
-  const [front, back] = menuPages();
-  renderMenu($('menuPreview'), front, 3);
+  const [front, back] = pagesOf(menuItem());
+  renderMenu($('menuPreview'), front.p, 3);
   $('menuBack').hidden = !back; $('btnMenuImgBack').style.display = back ? '' : 'none';
-  if (back) renderMenu($('menuBack'), back, 3);
+  if (back) renderMenu($('menuBack'), back.p, 3);
 }
 {
   let saved = {}; try { saved = JSON.parse(store.getItem('bt_menu')) || {}; } catch {}
   if (saved.ban === undefined) saved.ban = 'Bàn VIP 1';
   for (const [id, k] of Object.entries(MENU_FIELDS)) {
     $(id).value = saved[k] || '';
-    $(id).addEventListener('input', () => { try { store.setItem('bt_menu', JSON.stringify(menuData())); } catch {} drawMenuPreview(); });
+    $(id).addEventListener('input', () => { if (!editingMenu) try { store.setItem('bt_menu', JSON.stringify(menuData())); } catch {} drawMenuPreview(); });
   }
 }
-$('btnMenuPdf').onclick = () => downloadPdf(menuPages(), 'thuc-don-a5.pdf', renderMenu, MENU_W, MENU_H);
-$('btnMenuImgBack').onclick = () => openImage(menuPages()[1], renderMenu, 'A5 (148 × 210 mm)');
-$('btnMenuImg').onclick = () => openImage(menuData(), renderMenu, 'A5 (148 × 210 mm)');
+$('btnMenuPdf').onclick = () => downloadPdf([menuItem()], slug(menuItem()) + '.pdf');
+$('btnMenuImgBack').onclick = () => openImage(menuItem(), pagesOf(menuItem()).slice(1));
+$('btnMenuImg').onclick = () => openImage(menuItem(), pagesOf(menuItem()).slice(0, 1));
 function applyKind() {                                       // chọn "Thực đơn" thì hiện ô nhập thực đơn thay cho biển tên
-  const isMenu = $('fTpl').value === 'menu';
-  if (isMenu && editingId) cancelEdit();
-  $('plateFields').hidden = isMenu; $('menuFields').hidden = !isMenu;
-  if (!editingId) $('formTitle').textContent = isMenu ? 'Thực đơn A5' : 'Thêm biển tên';
-  if (isMenu) drawMenuPreview();
+  const menu = $('fTpl').value === 'menu';
+  if (editingId && menu !== editingMenu) cancelEdit();       // đang sửa mà đổi sang loại khác thì thôi sửa
+  $('plateFields').hidden = menu; $('menuFields').hidden = !menu;
+  $('formTitle').textContent = (editingId ? 'Sửa ' : 'Thêm ') + (menu ? 'thực đơn A5' : 'biển tên');
+  if (menu) drawMenuPreview();
 }
 $('fTpl').addEventListener('change', applyKind);
 function loadMenuFonts() {                                   // STIX Two Text: gần với chữ trong file mẫu nhất, có tiếng Việt
@@ -980,7 +1026,8 @@ function loadMenuFonts() {                                   // STIX Two Text: g
 (async () => {
   if (window.innerWidth > 960) $('bulkBox').open = true;
   applyKind(); drawMenuPreview();
-  menuBgReady.then(drawMenuPreview); loadMenuFonts().then(drawMenuPreview);
+  const redraw = () => { drawMenuPreview(); if (plates.some(isMenu)) renderList(); };
+  menuBgReady.then(redraw); loadMenuFonts().then(redraw);
   await setupFonts();
   await loadSavedLogo();
   refresh();
