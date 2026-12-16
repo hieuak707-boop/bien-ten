@@ -35,7 +35,8 @@
   button:disabled { opacity:.55; cursor:not-allowed; }
   .btns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
   .menuText { min-height:84px; }
-  #menuPreview { width:100%; max-width:360px; height:auto; display:block; margin:12px auto 0; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .menuPage[hidden] { display:none !important; }
+  .menuPage { width:100%; max-width:360px; height:auto; display:block; margin:12px auto 0; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
   #livePreview { width:100%; height:auto; display:block; margin-top:12px; border-radius:4px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
   .listHead { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
   .listHead h2 { margin:0; font-size:16px; }
@@ -138,10 +139,15 @@
         <label for="mTrang">Tráng miệng</label>
         <textarea id="mTrang" class="menuText" placeholder="Hoa quả thập cẩm"></textarea>
         <div class="hint">Mỗi dòng một món. Dòng có dấu <b>:</b> ở cuối sẽ in đậm; dòng bắt đầu bằng <b>-</b> là món con, in nghiêng. Ô nào để trống thì mục đó không hiện. Nhiều món quá thì chữ tự thu nhỏ cho vừa trang.</div>
-        <canvas id="menuPreview"></canvas>
+        <label for="mBan">Tên bàn (mặt sau)</label>
+        <input type="text" id="mBan" placeholder="Bàn VIP 1">
+        <div class="hint">Chữ tự co cho vừa trang. Xoá trống ô này thì chỉ xuất mặt trước.</div>
+        <canvas id="menuPreview" class="menuPage"></canvas>
+        <canvas id="menuBack" class="menuPage"></canvas>
         <div class="btns">
           <button class="primary" id="btnMenuPdf">Xuất PDF thực đơn</button>
-          <button id="btnMenuImg">Lưu ảnh</button>
+          <button id="btnMenuImg">Lưu ảnh mặt trước</button>
+          <button id="btnMenuImgBack">Lưu ảnh mặt sau</button>
         </div>
       </div>
     </div>
@@ -662,13 +668,31 @@ const renderMenu = (() => {
     });
     return { h, w };
   }
+  function backRule(ctx, y) {                             // đường kẻ mặt sau: nét đậm dần vào giữa, sao đặc
+    ctx.fillStyle = '#C08A12';
+    for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(CX + d * 236, y); ctx.lineTo(CX + d * 18, y - 2.6); ctx.lineTo(CX + d * 18, y + 2.6); ctx.closePath(); ctx.fill(); }
+    ctx.beginPath(); star(ctx, CX, y, 13, 13.5); ctx.fill();
+  }
+  function back(ctx, name) {                              // mặt sau: tên bàn thật lớn giữa hai đường kẻ
+    if (menuBg.naturalWidth) ctx.drawImage(menuBg, 225, 780, 50, 21, 160, 780, 50, 21);   // thu ngắn ngọn lá để không chạm chân chữ
+    backRule(ctx, 546); backRule(ctx, 896);
+    const t = name.normalize('NFC').trim().replace(/\s+/g, ' '), ch = [...t], BF = '"Source Serif 4", "STIX Two Text", Georgia, serif';
+    const size = s => { ctx.font = `700 ${s}px ${BF}`; }, sp = -0.056;    // chữ xếp sít như mẫu; đặt từng chữ để máy nào cũng giống nhau
+    size(100); const w = ctx.measureText(t).width + sp * 100 * (ch.length - 1);
+    const s = Math.min(222, 100 * 786 / w); size(s);
+    ctx.fillStyle = '#03401F'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    const x0 = CX + 2 - w * s / 200, y = 719.5 + 72.5 * s / 217;
+    ch.forEach((c, i) => ctx.fillText(c, x0 + ctx.measureText(ch.slice(0, i + 1).join('')).width - ctx.measureText(c).width + i * sp * s, y));
+  }
   return function (canvas, m, px) {
     canvas.width = Math.round(MENU_W * px); canvas.height = Math.round(MENU_H * px);
     const ctx = canvas.getContext('2d'); ctx.setTransform(canvas.width / VW, 0, 0, canvas.height / VH, 0, 0);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.fillStyle = C.paper; ctx.fillRect(0, 0, VW, VH);
     if (menuBg.naturalWidth) ctx.drawImage(menuBg, 0, 0, VW, VH);
-    logo(ctx); rule(ctx, 177, 174);
+    logo(ctx);
+    if (m.back) { back(ctx, m.back); return canvas; }
+    rule(ctx, 177, 174);
     ctx.fillStyle = C.green; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
     const title = upper(m.title) || 'THỰC ĐƠN';
     ctx.font = `700 100px ${FF}`; const ts = Math.min(98, 100 * 490 / ctx.measureText(title).width);
@@ -915,17 +939,25 @@ $('btnFontReset').onclick = () => {
 };
 
 /* ===== Thực đơn: nhập, xem trước, xuất ===== */
-const MENU_FIELDS = { mTitle: 'title', mKhai: 'khai', mChinh: 'chinh', mTrang: 'trang' };
+const MENU_FIELDS = { mTitle: 'title', mKhai: 'khai', mChinh: 'chinh', mTrang: 'trang', mBan: 'ban' };
 function menuData() { const m = {}; for (const [id, k] of Object.entries(MENU_FIELDS)) m[k] = $(id).value; return m; }
-function drawMenuPreview() { renderMenu($('menuPreview'), menuData(), 3); }
+function menuPages() { const m = menuData(), ban = m.ban.trim(); return ban ? [m, { back: ban }] : [m]; }   // mặt trước, rồi mặt sau nếu có tên bàn
+function drawMenuPreview() {
+  const [front, back] = menuPages();
+  renderMenu($('menuPreview'), front, 3);
+  $('menuBack').hidden = !back; $('btnMenuImgBack').style.display = back ? '' : 'none';
+  if (back) renderMenu($('menuBack'), back, 3);
+}
 {
   let saved = {}; try { saved = JSON.parse(store.getItem('bt_menu')) || {}; } catch {}
+  if (saved.ban === undefined) saved.ban = 'Bàn VIP 1';
   for (const [id, k] of Object.entries(MENU_FIELDS)) {
     $(id).value = saved[k] || '';
     $(id).addEventListener('input', () => { try { store.setItem('bt_menu', JSON.stringify(menuData())); } catch {} drawMenuPreview(); });
   }
 }
-$('btnMenuPdf').onclick = () => downloadPdf([menuData()], 'thuc-don-a5.pdf', renderMenu, MENU_W, MENU_H);
+$('btnMenuPdf').onclick = () => downloadPdf(menuPages(), 'thuc-don-a5.pdf', renderMenu, MENU_W, MENU_H);
+$('btnMenuImgBack').onclick = () => openImage(menuPages()[1], renderMenu, 'A5 (148 × 210 mm)');
 $('btnMenuImg').onclick = () => openImage(menuData(), renderMenu, 'A5 (148 × 210 mm)');
 function applyKind() {                                       // chọn "Thực đơn" thì hiện ô nhập thực đơn thay cho biển tên
   const isMenu = $('fTpl').value === 'menu';
@@ -937,10 +969,10 @@ function applyKind() {                                       // chọn "Thực �
 $('fTpl').addEventListener('change', applyKind);
 function loadMenuFonts() {                                   // STIX Two Text: gần với chữ trong file mẫu nhất, có tiếng Việt
   const l = document.createElement('link'); l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&display=swap';
+  l.href = 'https://fonts.googleapis.com/css2?family=STIX+Two+Text:ital,wght@0,400;0,700;1,400&family=Source+Serif+4:opsz,wght@60,700&display=swap';   // Source Serif 4: tên bàn mặt sau
   document.head.append(l);
   return new Promise(r => { l.onload = l.onerror = r; })
-    .then(() => Promise.all(['400', '700', 'italic 400'].map(f => document.fonts.load(f + ' 10px "STIX Two Text"', 'THỰC ĐƠN ộữ'))))
+    .then(() => Promise.all(['400 10px "STIX Two Text"', '700 10px "STIX Two Text"', 'italic 400 10px "STIX Two Text"', '700 10px "Source Serif 4"'].map(f => document.fonts.load(f, 'THỰC ĐƠN ộữ'))))
     .catch(() => {});
 }
 
