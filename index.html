@@ -137,16 +137,16 @@
 
     <details class="card">
       <summary>Logo và font</summary>
-      <label for="logoFile">Ảnh logo cho mẫu nội ngành</label>
+      <label for="logoFile">Thay logo (không bắt buộc)</label>
       <input type="file" id="logoFile" accept="image/*">
-      <div class="hint">Chọn một lần, trình duyệt này sẽ nhớ. Nên dùng ảnh logo ngang, nền trắng, rộng từ 1500 điểm ảnh để in nét. Chưa chọn thì dải trắng phía trên để trống.</div>
+      <div class="hint">Logo đã có sẵn theo file PDF mẫu. Chỉ chọn ảnh khi muốn dùng logo khác: nên dùng ảnh ngang, nền trắng, rộng từ 1500 điểm ảnh.</div>
       <label for="font_name">Font cho tên (Myriad Pro Bold)</label>
       <input type="file" id="font_name" accept=".otf,.ttf,.woff,.woff2">
       <label for="font_title">Font cho chức danh (Myriad Pro Bold SemiCondensed)</label>
       <input type="file" id="font_title" accept=".otf,.ttf,.woff,.woff2">
       <div id="fontNote" class="fontNote">Đang kiểm tra font…</div>
       <div class="btns">
-        <button class="small" id="btnLogoReset">Bỏ logo đã chọn</button>
+        <button class="small" id="btnLogoReset">Dùng lại logo có sẵn</button>
         <button class="small" id="btnFontReset">Bỏ font đã chọn</button>
       </div>
     </details>
@@ -182,6 +182,7 @@
   <div class="bar"><button class="wide" id="iClose">Đóng</button></div>
 </div>
 
+<script src="logo.js"></script>
 <script>
 /* ===== Bộ nhớ an toàn (nếu trình duyệt chặn localStorage thì giữ tạm trong phiên) ===== */
 const store = (() => {
@@ -282,9 +283,20 @@ function loadSavedLogo() {
   if (!d) { logoImg = null; return Promise.resolve(); }
   return new Promise(res => { const i = new Image(); i.onload = () => { logoImg = i; res(); }; i.onerror = () => res(); i.src = d; });
 }
+// Logo có sẵn (logo.js): w nền trắng, t chữ, g xanh, r đỏ, y hạt lúa (để trống cũng là hạt lúa), s viền hạt lúa
+const LOGO_COLOR = { w: '#fff', t: RED, g: '#063F2B', r: RED, y: '#FFD400', s: '#98202F' };
+function drawDefaultLogo(ctx) {
+  if (typeof LOGO_PATHS === 'undefined') return;
+  ctx.save(); ctx.lineWidth = 0.093;
+  for (const [k, d] of LOGO_PATHS) {
+    if (k === 's') { ctx.strokeStyle = LOGO_COLOR.s; ctx.stroke(new Path2D(d)); }
+    else { ctx.fillStyle = LOGO_COLOR[k || 'y']; ctx.fill(new Path2D(d)); }
+  }
+  ctx.restore();
+}
 function drawHeader(ctx) {
   ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, HEADER_H);
-  if (!logoImg) return;
+  if (!logoImg) { drawDefaultLogo(ctx); return; }
   const r = Math.min(LOGO_MAX.w / logoImg.width, LOGO_MAX.h / logoImg.height);
   const w = logoImg.width * r, h = logoImg.height * r;
   ctx.drawImage(logoImg, (W - w) / 2, (HEADER_H - h) / 2, w, h);
